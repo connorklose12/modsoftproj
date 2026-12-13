@@ -94,7 +94,9 @@ public static class SeedData
 public class BookingService(ApplicationDbContext db)
 {
     // SRS NFR-13: these become Admin-editable settings later.
-    const int MinLeadHours = 2, DaysAhead = 14;
+    const int FreeCancelHours = 24, MinLeadHours = 2, DaysAhead = 14;
+    const int StrikeLimit = 3, StrikeDays = 30, SuspendDays = 7;
+    const decimal LateFeeRate = 0.5m;
 
     public Task<List<Service>> GetServicesAsync() =>
         db.Services.Where(s => s.IsActive).OrderBy(s => s.Name).ToListAsync();
@@ -141,6 +143,9 @@ public class BookingService(ApplicationDbContext db)
         var svc = await db.Services.FindAsync(serviceId);
         if (svc is null) return (false, "Service not found.");
 
+        var profile = await db.ClientProfiles.FirstOrDefaultAsync(p => p.UserId == userId);
+        if (profile?.SuspendedUntil > DateTime.Now)
+            return (false, $"Booking is suspended until {profile.SuspendedUntil:MMM d}.");
         if (start > DateTime.Now.AddDays(DaysAhead))
             return (false, "You can book up to 14 days ahead.");
 
@@ -164,5 +169,39 @@ public class BookingService(ApplicationDbContext db)
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return (true, $"Booked {svc.Name} on {start:ddd MMM d 'at' h:mm tt}.");
+    }
+
+    // 0 = free cancellation; otherwise 50% of the price.
+    public static decimal LateFee(Appointment a) =>
+        (a.StartTime - DateTime.Now).TotalHours >= FreeCancelHours ? 0 : Math.Round(a.Price * LateFeeRate, 2);
+
+    public async Task<string> CancelAsync(string userId, int appointmentId)
+    {
+        // Filtering by ClientUserId means a client can only cancel their own bookings.
+        var a = await db.Appointments.FirstOrDefaultAsync(x => x.Id == appointmentId
+            && x.ClientUserId == userId && x.Status == AppointmentStatus.Confirmed);
+        if (a is null) return "Appointment not found.";
+
+        var fee = LateFee(a);
+        a.Status = AppointmentStatus.Cancelled;
+        a.CancelledAt = DateTime.Now;
+        a.Fee = fee;
+        a.IsStrike = fee > 0;
+        await db.SaveChangesAsync();
+        if (fee > 0) await SuspendIfThreeStrikesAsync(userId);
+        return fee > 0 ? $"Cancelled. Late fee of {fee:C} recorded (1 strike)." : "Cancelled. No charge.";
+    }
+
+    // 3 strikes in 30 days => 7-day booking suspension.
+    async Task SuspendIfThreeStrikesAsync(string userId)
+    {
+        var since = DateTime.Now.AddDays(-StrikeDays);
+        var strikes = await db.Appointments.CountAsync(a => a.ClientUserId == userId && a.IsStrike && a.CancelledAt >= since);
+        if (strikes < StrikeLimit) return;
+
+        var p = await db.ClientProfiles.FirstOrDefaultAsync(x => x.UserId == userId);
+        if (p is null) db.ClientProfiles.Add(p = new ClientProfile { UserId = userId });
+        p.SuspendedUntil = DateTime.Now.AddDays(SuspendDays);
+        await db.SaveChangesAsync();
     }
 }

@@ -59,7 +59,7 @@
 else
 {
     <table class="table">
-        <thead><tr><th>Service</th><th>Provider</th><th>When</th><th>Price</th><th>Status</th></tr></thead>
+        <thead><tr><th>Service</th><th>Provider</th><th>When</th><th>Price</th><th>Status</th><th></th></tr></thead>
         <tbody>
         @foreach (var a in mine)
         {
@@ -67,8 +67,23 @@ else
                 <td>@a.Service?.Name</td>
                 <td>@a.Provider?.Name</td>
                 <td>@a.StartTime.ToString("ddd MMM d, h:mm tt")</td>
-                <td>@a.Price.ToString("C")</td>
+                <td>@a.Price.ToString("C")@(a.Fee > 0 ? " (fee " + a.Fee.ToString("C") + ")" : "")</td>
                 <td>@a.Status</td>
+                <td>
+                    @if (a.Status == AppointmentStatus.Confirmed)
+                    {
+                        if (confirmingId == a.Id)
+                        {
+                            <span class="me-2">@CancelNote(a)</span>
+                            <button class="btn btn-danger btn-sm" @onclick="() => Cancel(a.Id)">Confirm cancel</button>
+                            <button class="btn btn-secondary btn-sm" @onclick="() => confirmingId = null">Keep it</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-outline-danger btn-sm" @onclick="() => confirmingId = a.Id">Cancel</button>
+                        }
+                    }
+                </td>
             </tr>
         }
         </tbody>
@@ -81,6 +96,7 @@ else
     List<DateTime> slots = new();
     List<Appointment> mine = new();
     int serviceId, providerId;
+    int? confirmingId;
     DateOnly date = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
     string? message, userId;
     bool ok, searched;
@@ -110,5 +126,19 @@ else
         (ok, message) = await Svc.BookAsync(userId!, serviceId, providerId, start);
         slots = await Svc.OpenSlotsAsync(serviceId, providerId, date);
         mine = await Svc.GetMyAppointmentsAsync(userId!);
+    }
+
+    async Task Cancel(int id)
+    {
+        message = await Svc.CancelAsync(userId!, id);
+        ok = true; confirmingId = null;
+        mine = await Svc.GetMyAppointmentsAsync(userId!);
+        if (searched) slots = await Svc.OpenSlotsAsync(serviceId, providerId, date);
+    }
+
+    static string CancelNote(Appointment a)
+    {
+        var fee = BookingService.LateFee(a);
+        return fee > 0 ? $"Less than 24 hours left: late fee of {fee:C} (counts as 1 strike)." : "Free cancellation.";
     }
 }
