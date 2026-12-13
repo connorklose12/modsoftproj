@@ -33,12 +33,21 @@ in Visual Studio and fix any small typo the compiler shows.
 
 5. **Edit 3: `Components/Layout/NavMenu.razor`.** Copy one existing `nav-item` block and point it at `booking`
    with the text "Booking".
-6. Tools > NuGet Package Manager > Package Manager Console, run:
+6. **Edit 4: `Documents\WCMS\WCMS.csproj` .** make sure this ItemGroup section is written as the most current version for each of the following, so currently as of December 2026, it should be replaced to this: 
+   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.16" />
+    </ItemGroup> 
+
+7. Tools > NuGet Package Manager > Package Manager Console, run:
 
        Add-Migration AddWellnessTables
        Update-Database
 
-7. Press F5. Register (the template shows a "confirm your account" link in development), log in, open Booking.
+8. Press F5. Register (the template shows a "confirm your account" link in development), log in, open Booking.
 
 ## Quick demo checks
 - Book a slot, then look again: that slot is gone (no double-booking).
@@ -50,4 +59,4 @@ in Visual Studio and fix any small typo the compiler shows.
 - Everyone gets the Guest rules (14 days ahead). Members get 30 days once memberships are built.
 - Policy numbers are constants at the top of BookingService. They become Admin settings later.
 - Times use the computer's local time (the SRS says UTC; this is a deliberate simplification).
-- Be ready to explain every line. The syllabus allows AI for code, but you must understand what you submit.
+
