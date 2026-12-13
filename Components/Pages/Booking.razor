@@ -1,0 +1,114 @@
+@page "/booking"
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using WCMS.Data
+@attribute [Authorize]
+@inject BookingService Svc
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Booking</PageTitle>
+<h1>Book an appointment</h1>
+
+<div class="mb-3">
+    <label class="form-label">Service</label>
+    <select class="form-select" @bind="serviceId" @bind:after="PickService">
+        <option value="0">-- choose a service --</option>
+        @foreach (var s in services) { <option value="@s.Id">@s.Name (@s.NonMemberPrice.ToString("C"))</option> }
+    </select>
+</div>
+<div class="mb-3">
+    <label class="form-label">Provider</label>
+    <select class="form-select" @bind="providerId">
+        <option value="0">-- choose a provider --</option>
+        @foreach (var p in providers) { <option value="@p.Id">@p.Name</option> }
+    </select>
+</div>
+<div class="mb-3">
+    <label class="form-label">Date</label>
+    <input type="date" class="form-control" @bind="date" />
+</div>
+<button class="btn btn-primary mb-3" disabled="@(serviceId == 0 || providerId == 0)" @onclick="FindSlots">Find open times</button>
+
+@if (message != null)
+{
+    <div class="alert @(ok ? "alert-success" : "alert-danger")">@message</div>
+}
+
+@if (searched)
+{
+    if (slots.Count == 0)
+    {
+        <p>No open times on that date. Try another day or provider.</p>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap gap-2">
+            @foreach (var slot in slots)
+            {
+                <button class="btn btn-outline-primary" @onclick="() => Book(slot)">@slot.ToString("h:mm tt")</button>
+            }
+        </div>
+    }
+}
+
+<h2 class="mt-4">My appointments</h2>
+@if (mine.Count == 0)
+{
+    <p>No appointments yet.</p>
+}
+else
+{
+    <table class="table">
+        <thead><tr><th>Service</th><th>Provider</th><th>When</th><th>Price</th><th>Status</th></tr></thead>
+        <tbody>
+        @foreach (var a in mine)
+        {
+            <tr>
+                <td>@a.Service?.Name</td>
+                <td>@a.Provider?.Name</td>
+                <td>@a.StartTime.ToString("ddd MMM d, h:mm tt")</td>
+                <td>@a.Price.ToString("C")</td>
+                <td>@a.Status</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+@code {
+    List<Service> services = new();
+    List<Provider> providers = new();
+    List<DateTime> slots = new();
+    List<Appointment> mine = new();
+    int serviceId, providerId;
+    DateOnly date = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
+    string? message, userId;
+    bool ok, searched;
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await Auth.GetAuthenticationStateAsync()).User.FindFirstValue(ClaimTypes.NameIdentifier);
+        services = await Svc.GetServicesAsync();
+        mine = await Svc.GetMyAppointmentsAsync(userId!);
+    }
+
+    async Task PickService()
+    {
+        providerId = 0; slots = new(); searched = false;
+        providers = serviceId == 0 ? new() : await Svc.GetProvidersAsync(serviceId);
+    }
+
+    async Task FindSlots()
+    {
+        message = null;
+        slots = await Svc.OpenSlotsAsync(serviceId, providerId, date);
+        searched = true;
+    }
+
+    async Task Book(DateTime start)
+    {
+        (ok, message) = await Svc.BookAsync(userId!, serviceId, providerId, start);
+        slots = await Svc.OpenSlotsAsync(serviceId, providerId, date);
+        mine = await Svc.GetMyAppointmentsAsync(userId!);
+    }
+}
