@@ -34,13 +34,14 @@ in Visual Studio and fix any small typo the compiler shows.
 5. **Edit 3: `Components/Layout/NavMenu.razor`.** Copy one existing `nav-item` block and point it at `booking`
    with the text "Booking".
 6. **Edit 4: `Documents\WCMS\WCMS.csproj` .** make sure this ItemGroup section is written as the most current version for each of the following, so currently as of December 2026, it should be replaced to this: 
-   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.16" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.16" />
-    </ItemGroup> 
+
+       <ItemGroup>
+       <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.16" />
+       <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+       <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+       <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />
+       <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.16" />
+       </ItemGroup> 
 
 7. Tools > NuGet Package Manager > Package Manager Console, run:
 
