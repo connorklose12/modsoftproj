@@ -34,4 +34,4 @@ Open project in Visual Studio Code. Tools > NuGet Package Manager > Package Mana
 - Policy numbers are constants at the top of BookingService. They become Admin settings later.
 - Times use the computer's local time (the SRS says UTC; this is a deliberate simplification).
 
-  
+   
