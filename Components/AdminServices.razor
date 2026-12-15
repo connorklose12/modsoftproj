@@ -1,0 +1,66 @@
+@page "/admin/services"
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using WCMS.Data
+@attribute [Authorize(Roles = "Admin")]
+@inject ApplicationDbContext Db
+
+<PageTitle>Services and Prices</PageTitle>
+<h1>Services and Prices</h1>
+<p>Only the Admin can change these. Price changes apply to future bookings. Services are switched off, never deleted.</p>
+
+@if (message != null)
+{
+    <div class="alert @(ok ? "alert-success" : "alert-danger")">@message</div>
+}
+
+<table class="table table-sm">
+    <thead><tr><th>Name</th><th>Minutes</th><th>Provider type</th><th>Intro</th><th>Regular</th><th>Member</th><th>Active</th></tr></thead>
+    <tbody>
+    @foreach (var s in services)
+    {
+        <tr>
+            <td><input class="form-control form-control-sm" @bind="s.Name" /></td>
+            <td><input type="number" class="form-control form-control-sm" @bind="s.DurationMin" /></td>
+            <td><input class="form-control form-control-sm" @bind="s.ProviderType" /></td>
+            <td><input type="number" step="0.01" class="form-control form-control-sm" @bind="s.IntroPrice" /></td>
+            <td><input type="number" step="0.01" class="form-control form-control-sm" @bind="s.NonMemberPrice" /></td>
+            <td><input type="number" step="0.01" class="form-control form-control-sm" @bind="s.MemberPrice" /></td>
+            <td><input type="checkbox" class="form-check-input" @bind="s.IsActive" /></td>
+        </tr>
+    }
+    </tbody>
+</table>
+<button class="btn btn-primary me-2" @onclick="Save">Save changes</button>
+<button class="btn btn-outline-secondary" @onclick="AddNew">Add a service</button>
+
+@code {
+    List<Service> services = new();
+    string? message;
+    bool ok;
+
+    protected override async Task OnInitializedAsync() =>
+        services = await Db.Services.OrderBy(s => s.Name).ToListAsync();
+
+    async Task Save()
+    {
+        if (services.Any(s => string.IsNullOrWhiteSpace(s.Name) || s.DurationMin <= 0
+            || s.IntroPrice < 0 || s.NonMemberPrice < 0 || s.MemberPrice < 0))
+        {
+            ok = false;
+            message = "Every service needs a name, a length above zero, and prices of zero or more.";
+            return;
+        }
+        await Db.SaveChangesAsync();
+        ok = true;
+        message = "Saved.";
+    }
+
+    async Task AddNew()
+    {
+        var s = new Service { Name = "New service", DurationMin = 60, ProviderType = "Massage Therapist" };
+        Db.Services.Add(s);
+        await Db.SaveChangesAsync();
+        services.Add(s);
+    }
+}
