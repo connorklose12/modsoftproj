@@ -1,0 +1,40 @@
+@page "/catalog"
+@using WCMS.Data
+@inject BookingService Booking
+
+<PageTitle>Service Catalog</PageTitle>
+<h1>Service Catalog</h1>
+<p>First-time clients get the intro price on their first appointment.</p>
+
+@if (services is null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr><th>Service</th><th>About</th><th>Minutes</th><th>Provider type</th><th>Intro</th><th>Regular</th><th>Member</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var s in services)
+        {
+            <tr>
+                <td>@s.Name</td>
+                <td>@s.Description</td>
+                <td>@s.DurationMin</td>
+                <td>@s.ProviderType</td>
+                <td>@s.IntroPrice.ToString("C")</td>
+                <td>@s.NonMemberPrice.ToString("C")</td>
+                <td>@s.MemberPrice.ToString("C")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    <a class="btn btn-primary" href="booking">Book an appointment</a>
+}
+
+@code {
+    List<Service>? services;
+    protected override async Task OnInitializedAsync() => services = await Booking.GetServicesAsync();
+}

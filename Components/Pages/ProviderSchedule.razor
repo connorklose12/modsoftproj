@@ -1,0 +1,84 @@
+@page "/schedule"
+@using Microsoft.AspNetCore.Authorization
+@using WCMS.Data
+@attribute [Authorize(Roles = "Provider")]
+@inject GeumbiService Svc
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>My Schedule</PageTitle>
+<h1>My Availability</h1>
+
+@if (provider is null)
+{
+    <div class="alert alert-warning">Your login is not linked to a provider record yet. Ask a manager.</div>
+}
+else
+{
+    <p>Provider: <strong>@provider.Name</strong> (@provider.ProviderType). Clients can only book times inside these windows.</p>
+
+    @if (message != null)
+    {
+        <div class="alert alert-info">@message</div>
+    }
+
+    <table class="table">
+        <thead><tr><th>Day</th><th>Start</th><th>End</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var w in windows)
+        {
+            <tr>
+                <td>@w.Day</td>
+                <td>@w.StartTime.ToString("h:mm tt")</td>
+                <td>@w.EndTime.ToString("h:mm tt")</td>
+                <td><button class="btn btn-outline-danger btn-sm" @onclick="() => Remove(w.Id)">Remove</button></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    <h2>Add a working window</h2>
+    <div class="row g-2 mb-3">
+        <div class="col-md-4">
+            <label class="form-label">Day</label>
+            <select class="form-select" @bind="day">
+                @foreach (var d in Enum.GetValues<DayOfWeek>()) { <option value="@d">@d</option> }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Start</label>
+            <input type="time" class="form-control" @bind="start" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">End</label>
+            <input type="time" class="form-control" @bind="end" />
+        </div>
+    </div>
+    <button class="btn btn-primary" @onclick="Add">Add window</button>
+}
+
+@code {
+    Provider? provider;
+    List<Availability> windows = new();
+    DayOfWeek day = DayOfWeek.Monday;
+    TimeOnly start = new(9, 0), end = new(17, 0);
+    string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var email = (await Auth.GetAuthenticationStateAsync()).User.Identity?.Name ?? "";
+        provider = await Svc.ProviderForAsync(email);
+        if (provider != null) windows = await Svc.WindowsAsync(provider.Id);
+    }
+
+    async Task Add()
+    {
+        message = await Svc.AddWindowAsync(provider!.Id, day, start, end);
+        windows = await Svc.WindowsAsync(provider.Id);
+    }
+
+    async Task Remove(int id)
+    {
+        message = await Svc.RemoveWindowAsync(provider!.Id, id);
+        windows = await Svc.WindowsAsync(provider.Id);
+    }
+}

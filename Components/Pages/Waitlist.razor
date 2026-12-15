@@ -1,0 +1,123 @@
+@page "/waitlist"
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using WCMS.Data
+@attribute [Authorize]
+@inject BookingService Booking
+@inject GeumbiService Svc
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Waitlist</PageTitle>
+<h1>Waitlist</h1>
+<p>If a day has no open times, join the waitlist. The person first in line sees any time that opens up.</p>
+
+<div class="row g-2 mb-3">
+    <div class="col-md-4">
+        <label class="form-label">Service</label>
+        <select class="form-select" @bind="serviceId" @bind:after="PickService">
+            <option value="0">-- choose a service --</option>
+            @foreach (var s in services) { <option value="@s.Id">@s.Name</option> }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Provider</label>
+        <select class="form-select" @bind="providerId">
+            <option value="0">-- choose a provider --</option>
+            @foreach (var p in providers) { <option value="@p.Id">@p.Name</option> }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Date</label>
+        <input type="date" class="form-control" @bind="date" />
+    </div>
+</div>
+<button class="btn btn-primary mb-3" disabled="@(serviceId == 0 || providerId == 0)" @onclick="Join">Join waitlist</button>
+
+@if (message != null)
+{
+    <div class="alert @(ok ? "alert-success" : "alert-danger")">@message</div>
+}
+
+<h2 class="mt-4">My waitlist</h2>
+@if (rows.Count == 0)
+{
+    <p>You are not on any waitlist.</p>
+}
+else
+{
+    <table class="table">
+        <thead><tr><th>Service</th><th>Provider</th><th>Date</th><th>Your spot</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var r in rows)
+        {
+            <tr>
+                <td>@r.Entry.Service?.Name</td>
+                <td>@r.Entry.Provider?.Name</td>
+                <td>@r.Entry.Date.ToString("ddd MMM d")</td>
+                <td>
+                    @if (r.Position > 1)
+                    {
+                        <span>Number @r.Position in line</span>
+                    }
+                    else if (r.OpenTimes.Count == 0)
+                    {
+                        <span>First in line. No times are open yet.</span>
+                    }
+                    else
+                    {
+                        <span class="me-2">A time opened up:</span>
+                        @foreach (var t in r.OpenTimes)
+                        {
+                            <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => Take(r.Entry.Id, t)">@t.ToString("h:mm tt")</button>
+                        }
+                    }
+                </td>
+                <td><button class="btn btn-outline-secondary btn-sm" @onclick="() => Leave(r.Entry.Id)">Leave</button></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+@code {
+    List<Service> services = new();
+    List<Provider> providers = new();
+    List<WaitlistRow> rows = new();
+    int serviceId, providerId;
+    DateOnly date = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
+    string? message, userId;
+    bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await Auth.GetAuthenticationStateAsync()).User.FindFirstValue(ClaimTypes.NameIdentifier);
+        services = await Booking.GetServicesAsync();
+        rows = await Svc.MyWaitlistAsync(userId!);
+    }
+
+    async Task PickService()
+    {
+        providerId = 0;
+        providers = serviceId == 0 ? new() : await Booking.GetProvidersAsync(serviceId);
+    }
+
+    async Task Join()
+    {
+        var error = await Svc.JoinWaitlistAsync(userId!, serviceId, providerId, date);
+        ok = error is null;
+        message = error ?? "You are on the waitlist.";
+        rows = await Svc.MyWaitlistAsync(userId!);
+    }
+
+    async Task Take(int entryId, DateTime start)
+    {
+        (ok, message) = await Svc.BookFromWaitlistAsync(userId!, entryId, start);
+        rows = await Svc.MyWaitlistAsync(userId!);
+    }
+
+    async Task Leave(int entryId)
+    {
+        await Svc.LeaveWaitlistAsync(userId!, entryId);
+        rows = await Svc.MyWaitlistAsync(userId!);
+    }
+}

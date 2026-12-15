@@ -1,0 +1,118 @@
+@page "/refunds"
+@using Microsoft.AspNetCore.Authorization
+@using WCMS.Data
+@attribute [Authorize(Roles = "Manager,FrontDesk")]
+@inject GeumbiService Svc
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>Refunds</PageTitle>
+<h1>Refunds</h1>
+<p>Front desk staff and managers can ask for a late fee to be refunded. Only a manager can approve or reject the request.</p>
+
+@if (message != null)
+{
+    <div class="alert @(ok ? "alert-success" : "alert-danger")">@message</div>
+}
+
+<h2>Ask for a refund</h2>
+@if (choices.Count == 0)
+{
+    <p>No appointments have a fee that can be refunded.</p>
+}
+else
+{
+    <div class="row g-2 mb-3">
+        <div class="col-md-5">
+            <label class="form-label">Appointment with a late fee</label>
+            <select class="form-select" @bind="appointmentId">
+                <option value="0">-- choose --</option>
+                @foreach (var c in choices)
+                {
+                    <option value="@c.Appointment.Id">@c.ClientEmail, @c.Appointment.Service?.Name, @c.Appointment.StartTime.ToString("MMM d"), up to @c.Remaining.ToString("C")</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Amount</label>
+            <input type="number" step="0.01" class="form-control" @bind="amount" />
+        </div>
+        <div class="col-md-5">
+            <label class="form-label">Reason</label>
+            <input class="form-control" @bind="reason" />
+        </div>
+    </div>
+    <button class="btn btn-primary mb-3" @onclick="Ask">Send request</button>
+}
+
+<h2>Requests</h2>
+@if (requests.Count == 0)
+{
+    <p>No requests yet.</p>
+}
+else
+{
+    <table class="table">
+        <thead><tr><th>Client</th><th>Service</th><th>Amount</th><th>Reason</th><th>Asked by</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var r in requests)
+        {
+            <tr>
+                <td>@r.ClientEmail</td>
+                <td>@r.Request.Appointment?.Service?.Name</td>
+                <td>@r.Request.Amount.ToString("C")</td>
+                <td>@r.Request.Reason</td>
+                <td>@r.Request.RequestedBy</td>
+                <td>@r.Request.Status</td>
+                <td>
+                    @if (isManager && r.Request.Status == "Pending")
+                    {
+                        <button class="btn btn-success btn-sm me-1" @onclick="() => Decide(r.Request.Id, true)">Approve</button>
+                        <button class="btn btn-danger btn-sm" @onclick="() => Decide(r.Request.Id, false)">Reject</button>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+@code {
+    List<RefundChoice> choices = new();
+    List<RefundRow> requests = new();
+    int appointmentId;
+    decimal amount;
+    string reason = "";
+    string? message, me;
+    bool ok, isManager;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await Auth.GetAuthenticationStateAsync()).User;
+        me = user.Identity?.Name;
+        isManager = user.IsInRole("Manager");
+        await Reload();
+    }
+
+    async Task Reload()
+    {
+        choices = await Svc.RefundChoicesAsync();
+        requests = await Svc.RefundRequestsAsync();
+    }
+
+    async Task Ask()
+    {
+        var error = await Svc.RequestRefundAsync(appointmentId, amount, reason, me ?? "");
+        ok = error is null;
+        message = error ?? "Refund request sent.";
+        if (ok) { appointmentId = 0; amount = 0; reason = ""; }
+        await Reload();
+    }
+
+    async Task Decide(int id, bool approve)
+    {
+        var error = await Svc.DecideAsync(id, approve, me ?? "");
+        ok = error is null;
+        message = error ?? (approve ? "Refund approved." : "Refund rejected.");
+        await Reload();
+    }
+}
